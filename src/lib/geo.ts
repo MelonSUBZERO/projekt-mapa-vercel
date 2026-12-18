@@ -1,3 +1,5 @@
+import { POLAND_BORDER } from "./poland-boundary";
+
 export const POLAND_BOUNDS = { latMin: 48.9, latMax: 55.0, lngMin: 13.9, lngMax: 24.3 };
 export const ROUNDS_PER_GAME = 5;
 export const TIME_LIMIT_SEC = 60;
@@ -29,8 +31,23 @@ export function timeFactor(elapsedSec: number): number {
 
 export function inPoland(lat: number, lng: number): boolean {
   const b = POLAND_BOUNDS;
-  return (
-    Number.isFinite(lat) && Number.isFinite(lng) &&
-    lat >= b.latMin && lat <= b.latMax && lng >= b.lngMin && lng <= b.lngMax
-  );
+  if (
+    !Number.isFinite(lat) || !Number.isFinite(lng) ||
+    lat < b.latMin || lat > b.latMax || lng < b.lngMin || lng > b.lngMax
+  ) return false;
+
+  let inside = false;
+  for (let i = 0, j = POLAND_BORDER.length - 1; i < POLAND_BORDER.length; j = i++) {
+    const [xi, yi] = POLAND_BORDER[i];
+    const [xj, yj] = POLAND_BORDER[j];
+    const cross = (lng - xi) * (yj - yi) - (lat - yi) * (xj - xi);
+    const dot = (lng - xi) * (xj - xi) + (lat - yi) * (yj - yi);
+    const lengthSquared = (xj - xi) ** 2 + (yj - yi) ** 2;
+    if (lengthSquared > 1e-12 && Math.abs(cross) < 1e-8 && dot >= -1e-8 && dot <= lengthSquared + 1e-8) return true;
+
+    const intersects = (yi > lat) !== (yj > lat) &&
+      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
 }

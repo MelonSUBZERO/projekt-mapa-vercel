@@ -159,21 +159,25 @@ export async function submitGuess(gameId: string, body: any) {
   }
   const score = Math.round(base * factor);
 
-  // Atomowo: tylko jesli runda nadal nieodpowiedziana (blokuje drugi strzal).
-  const { data: updated, error } = await db().from("rounds").update({
-    guess_lat: guessLat, guess_lng: guessLng,
-    distance_km: distance, score, answered_at: new Date().toISOString(),
-  }).eq("id", round.id).is("answered_at", null).select("id");
-  if (error) throw new GameError(error.message, 500);
-  if (!updated || updated.length === 0) throw new GameError("Ta runda zostala juz rozegrana", 409);
-
-  const total = rounds.filter((r) => r.answered_at).reduce((s, r) => s + (r.score ?? 0), 0) + score;
-  const finished = round.round_number >= ROUNDS_PER_GAME;
-  const { error: gErr } = await db().from("games").update({
-    total_score: total, rounds_played: round.round_number, finished,
-    finished_at: finished ? new Date().toISOString() : null,
-  }).eq("id", gameId);
-  if (gErr) throw new GameError(gErr.message, 500);
+  // Funkcja RPC atomowo blokuje rundę i aktualizuje wynik całej gry.
+  const { data: saved, error: saveError } = await db().rpc("submit_guess_atomic", {
+    p_game_id: gameId,
+    p_round_id: round.id,
+    p_guess_lat: guessLat,
+    p_guess_lng: guessLng,
+    p_distance_km: distance,
+    p_score: score,
+  });
+  if (saveError) {
+    if (saveError.message.includes("already answered") || saveError.message.includes("already finished")) {
+      throw new GameError("Ta runda została już rozegrana", 409);
+    }
+    throw new GameError(saveError.message, 500);
+  }
+  const savedState = Array.isArray(saved) ? saved[0] : saved;
+  if (!savedState) throw new GameError("Nie udało się zapisać wyniku rundy", 500);
+  const total = Number(savedState.total_score);
+  const finished = Boolean(savedState.finished);
 
   return {
     roundNumber: round.round_number,

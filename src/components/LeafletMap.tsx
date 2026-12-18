@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { inPoland } from "@/lib/geo";
 import "leaflet/dist/leaflet.css";
 
 export type LatLng = { lat: number; lng: number };
@@ -10,10 +11,15 @@ const POLAND_BOUNDS: [[number, number], [number, number]] = [[48.9, 13.9], [55.0
 const MAP_CENTER: [number, number] = [52.1, 19.4];
 const ROUND_START_ZOOM = 7;
 
-function ClickHandler({ enabled, onPick }: { enabled: boolean; onPick: (p: LatLng) => void }) {
+function ClickHandler({ enabled, onPick, onInvalidPick }: {
+  enabled: boolean; onPick: (p: LatLng) => void; onInvalidPick: () => void;
+}) {
   useMapEvents({
     click(e) {
-      if (enabled) onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
+      if (!enabled) return;
+      const point = { lat: e.latlng.lat, lng: e.latlng.lng };
+      if (inPoland(point.lat, point.lng)) onPick(point);
+      else onInvalidPick();
     },
   });
   return null;
@@ -67,13 +73,17 @@ type Props = {
   roundId: string;
   canPick: boolean;
   onPick: (p: LatLng) => void;
+  onInvalidPick?: () => void;
   summaryRounds?: SummaryRound[];
   hoveredRound?: number | null;
 };
 
-export default function LeafletMap({ guess, actual, actualLabel, roundId, canPick, onPick, summaryRounds, hoveredRound }: Props) {
+export default function LeafletMap({ guess, actual, actualLabel, roundId, canPick, onPick, onInvalidPick, summaryRounds, hoveredRound }: Props) {
   const isSummary = !!summaryRounds;
   const roundColors = ["#e11d48", "#7c3aed", "#2563eb", "#d97706", "#0891b2"];
+  const orderedSummaryRounds = summaryRounds
+    ? [...summaryRounds].sort((a, b) => Number(a.number === hoveredRound) - Number(b.number === hoveredRound))
+    : [];
 
   return (
     <MapContainer
@@ -92,7 +102,7 @@ export default function LeafletMap({ guess, actual, actualLabel, roundId, canPic
         url="https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png?key=cb1_5rvu_1_17662e92cca97531dce40113"
         attribution='&copy; OpenStreetMap &copy; CARTO'
       />
-      {!isSummary && <ClickHandler enabled={canPick} onPick={onPick} />}
+      {!isSummary && <ClickHandler enabled={canPick} onPick={onPick} onInvalidPick={onInvalidPick ?? (() => {})} />}
       {isSummary
         ? <FitSummary rounds={summaryRounds ?? []} />
         : <FitResult guess={guess} actual={actual} roundId={roundId} />}
@@ -110,8 +120,8 @@ export default function LeafletMap({ guess, actual, actualLabel, roundId, canPic
         <Polyline positions={[[guess.lat, guess.lng], [actual.lat, actual.lng]]}
           pathOptions={{ color: "#334155", weight: 3, dashArray: "6 6" }} />
       )}
-      {summaryRounds?.map((round, index) => {
-        const color = roundColors[index % roundColors.length];
+      {orderedSummaryRounds.map((round) => {
+        const color = roundColors[(round.number - 1) % roundColors.length];
         const opacity = hoveredRound == null || hoveredRound === round.number ? 1 : 0.16;
         return (
           <Fragment key={round.number}>
@@ -121,13 +131,17 @@ export default function LeafletMap({ guess, actual, actualLabel, roundId, canPic
                   pathOptions={{ color, weight: 3, opacity: opacity * 0.8, dashArray: "6 6" }} />
                 <CircleMarker center={[round.guess.lat, round.guess.lng]} radius={8}
                   pathOptions={{ color: "#fff", weight: 2, opacity, fillColor: color, fillOpacity: opacity }}>
-                  <Tooltip permanent direction="bottom">Strzał {round.number}</Tooltip>
+                  {(hoveredRound == null || hoveredRound === round.number) && (
+                    <Tooltip permanent direction="bottom">Strzał {round.number}</Tooltip>
+                  )}
                 </CircleMarker>
               </>
             )}
             <CircleMarker center={[round.actual.lat, round.actual.lng]} radius={8}
               pathOptions={{ color: "#fff", weight: 2, opacity, fillColor: "#16a34a", fillOpacity: opacity }}>
-              <Tooltip permanent direction="top">R{round.number}: {round.city}</Tooltip>
+              {(hoveredRound == null || hoveredRound === round.number) && (
+                <Tooltip permanent direction="top">R{round.number}: {round.city}</Tooltip>
+              )}
             </CircleMarker>
           </Fragment>
         );

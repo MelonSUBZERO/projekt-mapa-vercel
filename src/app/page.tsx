@@ -31,7 +31,6 @@ export default async function Home() {
             <h2>Gotowy na pierwsze miasto?</h2>
             <p>Wpisz nick i sprawdź swój zmysł orientacji.</p>
             <StartForm />
-            <p className="card-note"></p>
           </div>
         </section>
 

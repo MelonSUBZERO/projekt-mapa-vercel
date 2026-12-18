@@ -13,7 +13,7 @@ kafelki CARTO `light_nolabels` (mapa bez nazw miast).
 2. Skopiuj `.env.example` do `.env.local` i uzupełnij:
    - `SUPABASE_URL` – np. `https://hgzmrixomumfbiuuyqsn.supabase.co` (bez `/rest/v1/`)
    - `SUPABASE_SERVICE_ROLE_KEY` – Supabase → Project Settings → API → `service_role`
-3. W Supabase → SQL Editor uruchom `supabase/schema.sql` (tabele `games` i `rounds`).
+3. W Supabase → SQL Editor uruchom `supabase/schema.sql` (tabele `games`, `rounds` oraz transakcyjną funkcję zapisu wyniku). Przy istniejącej bazie uruchom skrypt ponownie, aby dodać funkcję.
 4. `npm run dev` i otwórz http://localhost:3000
 
 Klucz `service_role` jest używany tylko po stronie serwera (route handlers) i nie trafia do
@@ -36,7 +36,7 @@ przeglądarki ani do repozytorium (`.env.local` jest w `.gitignore`).
 - `POST /api/games/:id/next` – następna runda (nie pozwala pominąć nieodegranej).
 - `GET /api/ranking` – Top 20 zakończonych gier.
 
-Walidacja: nick 2–20 znaków, współrzędne tylko w granicach Polski, drugi strzał w tę samą rundę → 409,
+Walidacja: nick 2–20 znaków, współrzędne sprawdzane względem uproszczonego obrysu Polski z danych Natural Earth, drugi strzał w tę samą rundę → 409,
 nowa runda dopiero po rozegraniu poprzedniej, miasta w jednej grze się nie powtarzają.
 
 ## Limit czasu

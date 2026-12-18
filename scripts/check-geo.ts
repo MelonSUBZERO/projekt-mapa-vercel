@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { haversineKm, calcScore, timeFactor } from "../src/lib/geo";
+import { haversineKm, calcScore, inPoland, timeFactor } from "../src/lib/geo";
 
 const d = haversineKm(52.2297, 21.0122, 50.0647, 19.945);
 console.log("Warszawa-Krakow km:", d.toFixed(1), "(oczekiwane ~250)");
@@ -13,3 +13,10 @@ for (const [elapsed, expected] of [
   assert.equal(timeFactor(elapsed), expected, `timeFactor(${elapsed})`);
 }
 console.log("Mnożniki czasu: progi i limit sprawdzone.");
+
+assert.equal(inPoland(52.2297, 21.0122), true, "Warszawa powinna być w Polsce");
+assert.equal(inPoland(50.0647, 19.945), true, "Kraków powinien być w Polsce");
+assert.equal(inPoland(52, 14.2), false, "punkt w Niemczech w prostokącie mapy nie może przejść walidacji");
+assert.equal(inPoland(54.8, 18.5), false, "punkt na Bałtyku nie może przejść walidacji");
+assert.equal(inPoland(52, Number.NaN), false, "nieprawidłowa długość geograficzna");
+console.log("Walidacja granicy Polski: miasta, obszar poza krajem i nieprawidłowe dane sprawdzone.");

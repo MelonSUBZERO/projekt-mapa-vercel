@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import MapLoader from "./MapLoader";
 import type { LatLng } from "./LeafletMap";
-import { timeFactor } from "@/lib/geo";
+import { inPoland, timeFactor } from "@/lib/geo";
+
+const SUMMARY_COLORS = ["#e11d48", "#7c3aed", "#2563eb", "#d97706", "#0891b2"];
 
 type PublicRound = {
   roundId: string; number: number; city: string;
@@ -106,7 +108,7 @@ export default function Game({ gameId }: { gameId: string }) {
       }
     };
     tick();
-    const t = setInterval(tick, 250);
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, [round, result, submit]);
 
@@ -138,8 +140,27 @@ function GameView(p: {
 }) {
   const [summary, setSummary] = useState(false);
   const [hoveredRound, setHoveredRound] = useState<number | null>(null);
+  const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [manualLat, setManualLat] = useState("");
+  const [manualLng, setManualLng] = useState("");
+  const [manualError, setManualError] = useState("");
+  const [selectionError, setSelectionError] = useState("");
   const { result } = p;
   const gameOver = p.finished && (!result || summary);
+  const activeSummaryRound = hoveredRound ?? selectedRound;
+
+  const setManualGuess = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const lat = Number(manualLat);
+    const lng = Number(manualLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inPoland(lat, lng)) {
+      setManualError("Podaj prawidłowe współrzędne w obrębie Polski.");
+      return;
+    }
+    p.setGuess({ lat, lng });
+    setManualError("");
+    setSelectionError("");
+  };
 
   if (gameOver) {
     return (
@@ -158,12 +179,18 @@ function GameView(p: {
             <div className="summary-map-legend">
               <span><i className="legend-dot legend-guess" />Twój strzał</span>
               <span><i className="legend-dot legend-actual" />Faktyczne miasto</span>
+              {p.history.map((round) => (
+                <span key={round.number}>
+                  <i className="round-swatch" style={{ backgroundColor: SUMMARY_COLORS[(round.number - 1) % SUMMARY_COLORS.length] }} />
+                  Runda {round.number}
+                </span>
+              ))}
             </div>
             <div className="summary-map">
               <MapLoader
                 guess={null} actual={null} roundId="summary" canPick={false} onPick={() => {}}
                 summaryRounds={p.history}
-                hoveredRound={hoveredRound}
+                hoveredRound={activeSummaryRound}
               />
             </div>
           </div>
@@ -172,22 +199,22 @@ function GameView(p: {
             <h2>Wyniki rund</h2>
             <ol className="summary-list">
               {p.history.map((h) => (
-                <li
-                  key={h.number}
-                  onMouseEnter={() => setHoveredRound(h.number)}
-                  onMouseLeave={() => setHoveredRound(null)}
-                  onFocus={() => setHoveredRound(h.number)}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                      setHoveredRound(null);
-                    }
-                  }}
-                  tabIndex={0}
-                  aria-label={`Runda ${h.number}: ${h.city}, ${h.score} punktów`}
-                >
-                  <span className="summary-round-number">{h.number}</span>
-                  <span className="summary-city"><strong>{h.city}</strong><small>{h.guess ? "Strzał zapisany" : "Brak strzału"}</small></span>
-                  <strong className="summary-round-score">{h.score}<small> pkt</small></strong>
+                <li key={h.number}>
+                  <button
+                    type="button"
+                    className={`summary-round-card${activeSummaryRound === h.number ? " is-active" : ""}`}
+                    onMouseEnter={() => setHoveredRound(h.number)}
+                    onMouseLeave={() => setHoveredRound(null)}
+                    onFocus={() => setHoveredRound(h.number)}
+                    onBlur={() => setHoveredRound(null)}
+                    onClick={() => setSelectedRound((selected) => selected === h.number ? null : h.number)}
+                    aria-pressed={selectedRound === h.number}
+                    aria-label={`Runda ${h.number}: ${h.city}, ${h.score} punktów${selectedRound === h.number ? ", zaznaczona" : ""}`}
+                  >
+                    <span className="summary-round-number">{h.number}</span>
+                    <span className="summary-city"><strong>{h.city}</strong><small>{h.guess ? "Strzał zapisany" : "Brak strzału"}</small></span>
+                    <strong className="summary-round-score">{h.score}<small> pkt</small></strong>
+                  </button>
                 </li>
               ))}
             </ol>
@@ -247,7 +274,7 @@ function GameView(p: {
         )}
       </header>
 
-      <div className="prompt">
+      <div className="prompt" role="status" aria-live="polite" aria-atomic="true">
         {result ? (
           <>
             <b>{result.city}</b>:{" "}
@@ -268,12 +295,32 @@ function GameView(p: {
           actualLabel={result?.city}
           roundId={p.round?.roundId ?? ""}
           canPick={canPick}
-          onPick={p.setGuess}
+          onPick={(point) => { p.setGuess(point); setSelectionError(""); setManualError(""); }}
+          onInvalidPick={() => setSelectionError("Wybierz punkt znajdujący się w Polsce.")}
         />
       </div>
 
+      <details className="coordinate-entry">
+        <summary>Wprowadź strzał ze współrzędnych</summary>
+        <form className="coordinate-form" onSubmit={setManualGuess}>
+          <label>
+            Szerokość geograficzna
+            <input type="number" step="any" inputMode="decimal" value={manualLat}
+              onChange={(event) => setManualLat(event.target.value)} disabled={!canPick} required />
+          </label>
+          <label>
+            Długość geograficzna
+            <input type="number" step="any" inputMode="decimal" value={manualLng}
+              onChange={(event) => setManualLng(event.target.value)} disabled={!canPick} required />
+          </label>
+          <button className="btn btn-secondary" type="submit" disabled={!canPick}>Ustaw strzał</button>
+          {manualError && <p className="err" role="alert">{manualError}</p>}
+        </form>
+      </details>
+
       <footer className="actions">
         {p.error && <span className="err">{p.error}</span>}
+        {selectionError && <span className="err" role="alert">{selectionError}</span>}
         {!result ? (
           <button className="btn" disabled={(!p.guess && !expired) || p.busy} onClick={p.onSubmit}>
             {p.busy ? "Wysyłanie..." : expired && !p.guess ? "Zatwierdź bez strzału" : "Zatwierdź"}

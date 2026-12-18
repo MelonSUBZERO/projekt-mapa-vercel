@@ -29,7 +29,8 @@ export default function StartForm() {
     <form onSubmit={start} className="start">
       <label htmlFor="player-nick">Twój nick</label>
       <input id="player-nick" value={nick} onChange={(e) => setNick(e.target.value)}
-        placeholder="np. Odkrywca" maxLength={20} autoComplete="nickname" />
+        name="nickname" placeholder="np. Odkrywca" minLength={2} maxLength={20}
+        autoComplete="nickname" required />
       <button className="btn" disabled={busy}>{busy ? "Tworzenie gry..." : "Zagraj"}</button>
       {err && <p className="err" role="alert">{err}</p>}
     </form>
