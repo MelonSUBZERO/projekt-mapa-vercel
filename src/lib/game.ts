@@ -27,6 +27,7 @@ export function validateNick(raw: unknown): string {
 type RoundRow = {
   id: string; game_id: string; round_number: number;
   city_name: string; city_lat: number; city_lng: number;
+  guess_lat: number | null; guess_lng: number | null;
   started_at: string; answered_at: string | null;
 };
 
@@ -91,7 +92,13 @@ export async function getState(gameId: string) {
     },
     round: pending ? publicRound(pending) : null,
     history: rounds.filter((r) => r.answered_at).map((r) => ({
-      number: r.round_number, city: r.city_name, score: r.score ?? 0,
+      number: r.round_number,
+      city: r.city_name,
+      score: r.score ?? 0,
+      guess: r.guess_lat == null || r.guess_lng == null
+        ? null
+        : { lat: Number(r.guess_lat), lng: Number(r.guess_lng) },
+      actual: { lat: Number(r.city_lat), lng: Number(r.city_lng) },
     })),
   };
 }

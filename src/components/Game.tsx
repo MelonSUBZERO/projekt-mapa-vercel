@@ -13,7 +13,7 @@ type PublicRound = {
 type State = {
   game: { id: string; nick: string; totalScore: number; roundsPlayed: number; finished: boolean; totalRounds: number };
   round: PublicRound | null;
-  history: { number: number; city: string; score: number }[];
+  history: { number: number; city: string; score: number; guess: LatLng | null; actual: LatLng }[];
 };
 type Result = {
   roundNumber: number; city: string; actual: LatLng; guess: LatLng | null;
@@ -85,7 +85,9 @@ export default function Game({ gameId }: { gameId: string }) {
       if (!res.ok) throw new Error(j.error);
       setResult(j);
       setTotal(j.totalScore);
-      setHistory((h) => [...h, { number: j.roundNumber, city: j.city, score: j.score }]);
+      setHistory((h) => [...h, {
+        number: j.roundNumber, city: j.city, score: j.score, guess: j.guess, actual: j.actual,
+      }]);
       if (j.finished) setFinished(true);
     } catch (e: any) { setError(e.message); submittedRef.current = false; }
     setBusy(false);
@@ -140,15 +142,44 @@ function GameView(p: {
 
   if (gameOver) {
     return (
-      <main className="center">
-        <h1>Koniec gry!</h1>
-        <p className="big">{p.nick}: {p.total} pkt</p>
-        <ol className="history">
-          {p.history.map((h) => (
-            <li key={h.number}>Runda {h.number}: {h.city} – <b>{h.score}</b> pkt</li>
-          ))}
-        </ol>
-        <Link className="btn" href="/">Zagraj ponownie / ranking</Link>
+      <main className="summary-page">
+        <header className="summary-heading">
+          <div>
+            <span className="home-kicker"><span className="kicker-dot" />Podsumowanie gry</span>
+            <h1>Koniec gry, {p.nick}!</h1>
+            <p>Wszystkie strzały, miasta i zdobyte punkty z pięciu rund.</p>
+          </div>
+          <div className="summary-total"><span>Łączny wynik</span><strong>{p.total}<small> pkt</small></strong></div>
+        </header>
+
+        <section className="summary-layout" aria-label="Podsumowanie rund">
+          <div className="summary-map-wrap">
+            <div className="summary-map-legend">
+              <span><i className="legend-dot legend-guess" />Twój strzał</span>
+              <span><i className="legend-dot legend-actual" />Faktyczne miasto</span>
+            </div>
+            <div className="summary-map">
+              <MapLoader
+                guess={null} actual={null} roundId="summary" canPick={false} onPick={() => {}}
+                summaryRounds={p.history}
+              />
+            </div>
+          </div>
+
+          <div className="summary-results">
+            <h2>Wyniki rund</h2>
+            <ol className="summary-list">
+              {p.history.map((h) => (
+                <li key={h.number}>
+                  <span className="summary-round-number">{h.number}</span>
+                  <span className="summary-city"><strong>{h.city}</strong><small>{h.guess ? "Strzał zapisany" : "Brak strzału"}</small></span>
+                  <strong className="summary-round-score">{h.score}<small> pkt</small></strong>
+                </li>
+              ))}
+            </ol>
+            <Link className="btn" href="/">Zagraj ponownie / ranking</Link>
+          </div>
+        </section>
       </main>
     );
   }
