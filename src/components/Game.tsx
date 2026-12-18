@@ -137,6 +137,7 @@ function GameView(p: {
   onSubmit: () => void; onNext: () => void;
 }) {
   const [summary, setSummary] = useState(false);
+  const [hoveredRound, setHoveredRound] = useState<number | null>(null);
   const { result } = p;
   const gameOver = p.finished && (!result || summary);
 
@@ -162,6 +163,7 @@ function GameView(p: {
               <MapLoader
                 guess={null} actual={null} roundId="summary" canPick={false} onPick={() => {}}
                 summaryRounds={p.history}
+                hoveredRound={hoveredRound}
               />
             </div>
           </div>
@@ -170,7 +172,19 @@ function GameView(p: {
             <h2>Wyniki rund</h2>
             <ol className="summary-list">
               {p.history.map((h) => (
-                <li key={h.number}>
+                <li
+                  key={h.number}
+                  onMouseEnter={() => setHoveredRound(h.number)}
+                  onMouseLeave={() => setHoveredRound(null)}
+                  onFocus={() => setHoveredRound(h.number)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setHoveredRound(null);
+                    }
+                  }}
+                  tabIndex={0}
+                  aria-label={`Runda ${h.number}: ${h.city}, ${h.score} punktów`}
+                >
                   <span className="summary-round-number">{h.number}</span>
                   <span className="summary-city"><strong>{h.city}</strong><small>{h.guess ? "Strzał zapisany" : "Brak strzału"}</small></span>
                   <strong className="summary-round-score">{h.score}<small> pkt</small></strong>

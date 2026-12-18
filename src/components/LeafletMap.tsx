@@ -68,9 +68,10 @@ type Props = {
   canPick: boolean;
   onPick: (p: LatLng) => void;
   summaryRounds?: SummaryRound[];
+  hoveredRound?: number | null;
 };
 
-export default function LeafletMap({ guess, actual, actualLabel, roundId, canPick, onPick, summaryRounds }: Props) {
+export default function LeafletMap({ guess, actual, actualLabel, roundId, canPick, onPick, summaryRounds, hoveredRound }: Props) {
   const isSummary = !!summaryRounds;
   const roundColors = ["#e11d48", "#7c3aed", "#2563eb", "#d97706", "#0891b2"];
 
@@ -111,20 +112,21 @@ export default function LeafletMap({ guess, actual, actualLabel, roundId, canPic
       )}
       {summaryRounds?.map((round, index) => {
         const color = roundColors[index % roundColors.length];
+        const opacity = hoveredRound == null || hoveredRound === round.number ? 1 : 0.16;
         return (
           <Fragment key={round.number}>
             {round.guess && (
               <>
                 <Polyline positions={[[round.guess.lat, round.guess.lng], [round.actual.lat, round.actual.lng]]}
-                  pathOptions={{ color, weight: 3, opacity: 0.8, dashArray: "6 6" }} />
+                  pathOptions={{ color, weight: 3, opacity: opacity * 0.8, dashArray: "6 6" }} />
                 <CircleMarker center={[round.guess.lat, round.guess.lng]} radius={8}
-                  pathOptions={{ color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 }}>
+                  pathOptions={{ color: "#fff", weight: 2, opacity, fillColor: color, fillOpacity: opacity }}>
                   <Tooltip permanent direction="bottom">Strzał {round.number}</Tooltip>
                 </CircleMarker>
               </>
             )}
             <CircleMarker center={[round.actual.lat, round.actual.lng]} radius={8}
-              pathOptions={{ color: "#fff", weight: 2, fillColor: "#16a34a", fillOpacity: 1 }}>
+              pathOptions={{ color: "#fff", weight: 2, opacity, fillColor: "#16a34a", fillOpacity: opacity }}>
               <Tooltip permanent direction="top">R{round.number}: {round.city}</Tooltip>
             </CircleMarker>
           </Fragment>

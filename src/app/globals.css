@@ -104,9 +104,11 @@ h1 { margin-top: 0; }
 .legend-actual { background: #16a34a; }
 .summary-map { height: min(68vh, 680px); min-height: 420px; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 12px; }
 .summary-map .leaflet-container { font: inherit; }
+.summary-map .leaflet-interactive { transition: opacity .18s ease; }
 .summary-results h2 { margin: 4px 0 14px; font-size: 1.2rem; }
 .summary-list { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
 .summary-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.summary-list li:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
 .summary-round-number { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #ccfbf1; color: #0f766e; font-size: .8rem; font-weight: 800; }
 .summary-city { display: grid; min-width: 0; gap: 3px; }
 .summary-city strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
